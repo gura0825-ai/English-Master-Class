@@ -100,7 +100,7 @@
 - 로그인이 필요한 화면은 여기서 열 수 없음 → 폼은 임시 공개 페이지로 화면·검증만 확인하고 삭제,
   실제 저장·목록·검색은 사용자 PC에서 확인 (PostgREST 바이너리 다운로드는 권한상 차단됨)
 
-## 진행 중: 6단계 — 배포 (2026-11-25 시작)
+### 6단계 — 배포 (2026-11-25 ~ 2026-12-10, 사용자 확인 완료: 폰 로그인·화면, 메일 링크, Cron 등록)
 - 배포 절차·환경변수·Supabase 설정·점검 목록: `docs/DEPLOY.md`
 - **배포 주소: https://english-master-class-theta.vercel.app** (Vercel Hobby, GitHub main 자동 배포)
   - 비슷한 이름의 남의 사이트(english-master-theta…)가 있으니 주소의 `-class` 확인
