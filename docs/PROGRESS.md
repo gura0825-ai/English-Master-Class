@@ -81,7 +81,8 @@
 
 ## Supabase 설정 상태
 - URL Configuration: Site URL `http://localhost:3000`, Redirect `http://localhost:3000/auth/callback` 설정 완료
-- 메일 템플릿: 아직 기본값. Supabase가 커스텀 SMTP 없이는 템플릿 수정을 막음
+- 메일 템플릿: 2026-12-10 Resend SMTP 연결 + Magic Link 템플릿을 token_hash 방식으로 변경 완료 (아래 기록은 경위)
+- (이전) 메일 템플릿: 아직 기본값. Supabase가 커스텀 SMTP 없이는 템플릿 수정을 막음
   → 5단계에서 Resend SMTP(smtp.resend.com:465, user `resend`, pw = API key) 연결 후
   Magic Link 링크를 `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email` 로 변경 예정
   (그 전까지는 링크를 요청한 같은 브라우저에서만 로그인됨)
@@ -109,7 +110,9 @@
   - NEXT_PUBLIC_APP_URL = 배포 주소, Redeploy 완료 → 배포 주소에서 로그인 화면 확인
   - Supabase URL Configuration: Site URL = 배포 주소, Redirect URLs = localhost·배포 주소 /auth/callback 두 개
 - 남은 일 (2026-11-26 예정)
-  1. **폰 로그인**: 지금은 기본 템플릿(PKCE)이라 링크를 요청한 브라우저에서만 로그인됨
+  1. ~~폰 로그인~~ → **2026-12-10 해결**: Supabase SMTP 를 Resend 로 연결하고 Magic Link 템플릿을 token_hash 링크로 변경,
+     PC 에서 요청 → 폰 Gmail 앱에서 열어 로그인 성공 확인. (아래는 원인 기록)
+     지금은 기본 템플릿(PKCE)이라 링크를 요청한 브라우저에서만 로그인됨
      → Gmail 앱 내부 브라우저에서 열면 "로그인 링크가 만료되었거나…" 발생 (확인됨)
      → 해결: Supabase SMTP 를 Resend 로 연결(smtp.resend.com:465, user resend, pw API key, sender onboarding@resend.dev)
        후 Magic Link 템플릿 링크를 `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email` 로 변경 (코드는 이미 지원)
