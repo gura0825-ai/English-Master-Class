@@ -242,7 +242,7 @@ export function NoteForm({ action, initialValues, submitLabel, cancelHref }: Not
               onChange={(e) => setPasteText(e.target.value)}
               rows={6}
               placeholder={"break the ice — 어색함을 깨다\nserendipity - 뜻밖의 행운\nhit the sack — 자러 가다 — I'm going to hit the sack."}
-              className="font-mono text-sm"
+              className="font-mono text-base sm:text-sm"
             />
             <p className="text-xs text-muted-foreground">
               구분자는 —, –, 앞뒤 띄운 -, 탭 모두 돼요. 세 번째 칸은 예문으로 들어가요.

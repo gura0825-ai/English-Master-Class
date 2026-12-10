@@ -1,4 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { safeNextPath } from "@/lib/safe-redirect";
 
 import { LoginForm } from "./login-form";
 
@@ -27,7 +28,7 @@ export default async function LoginPage({
               {errorMessage}
             </p>
           )}
-          <LoginForm next={next} />
+          <LoginForm next={safeNextPath(next)} />
         </CardContent>
       </Card>
     </main>

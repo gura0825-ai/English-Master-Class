@@ -9,6 +9,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // 폰이 다크 모드여도 흰 배경 디자인에 맞게 날짜 선택·드롭다운 등을 밝게 그린다
+  colorScheme: "light",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({

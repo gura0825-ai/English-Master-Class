@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDateKo, todayInSeoul } from "@/lib/dates";
-import { sanitizeSearchTerm } from "@/lib/notes/search";
+import { sanitizeSearchTerm, toPgArrayLiteral } from "@/lib/notes/search";
 import { describeDbError } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -57,7 +57,7 @@ export default async function NotesPage({
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
-  if (tag) query = query.contains("tags", [tag]);
+  if (tag) query = query.filter("tags", "cs", toPgArrayLiteral([tag]));
 
   if (term) {
     // 카드(표현·뜻·예문)에 검색어가 있는 노트도 찾는다
@@ -122,7 +122,7 @@ export default async function NotesPage({
           <Link
             href={notesHref({ q: rawQuery })}
             className={cn(
-              "flex h-10 shrink-0 items-center rounded-full border px-4 text-sm",
+              "flex h-12 shrink-0 items-center rounded-full border px-4 text-sm",
               !tag ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"
             )}
             aria-current={!tag ? "page" : undefined}
@@ -134,7 +134,7 @@ export default async function NotesPage({
               key={t}
               href={notesHref({ q: rawQuery, tag: t })}
               className={cn(
-                "flex h-10 shrink-0 items-center gap-1 rounded-full border px-4 text-sm",
+                "flex h-12 shrink-0 items-center gap-1 rounded-full border px-4 text-sm",
                 tag === t ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"
               )}
               aria-current={tag === t ? "page" : undefined}

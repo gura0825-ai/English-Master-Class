@@ -121,5 +121,39 @@
   3. Vercel → Settings → Cron Jobs 에 /api/cron/daily-review (0 22 * * *) 등록 확인
   4. 다음 날 07:00~07:59 자동 메일 도착 (카드 있을 때만). 안 오면 Vercel Logs 에서 daily-review 확인
 
-## 다음: 7단계 — 다듬기
-"코드 전체를 검토해서 보안(RLS·토큰), 날짜/시간대 버그, 모바일 화면 문제를 찾아 고쳐줘."
+### 7단계 — 다듬기 (2026-12-10, 코드 점검·수정 완료, 사용자 확인 대기)
+전체 코드를 보안·날짜/시간대·모바일 관점에서 점검했다.
+
+**보안 — 고친 것**
+- 로그인 후 이동(`next`) 열린 리다이렉트: `/\t/evil.com` 처럼 탭·줄바꿈이 든 값이 검사를 통과해
+  브라우저가 `//evil.com`(외부)으로 해석 → `lib/safe-redirect.ts` 를 실제 URL 해석(origin 비교) 방식으로 교체 + 테스트
+- 로그인 링크 주소를 요청 Host 헤더보다 NEXT_PUBLIC_APP_URL 우선으로 (헤더 조작 여지 제거)
+- 보안 헤더(next.config.ts): X-Frame-Options DENY + CSP frame-ancestors 'none'(클릭재킹, 특히 /r 평가 버튼),
+  nosniff, Referrer-Policy, Permissions-Policy, X-Powered-By 제거
+- 태그 필터: supabase-js contains(배열)가 값을 그대로 이어 붙여 쉼표·중괄호·따옴표 태그에서 잘못 검색/오류
+  → `toPgArrayLiteral` 로 이스케이프 (RLS 덕분에 남의 데이터 노출은 없었음, 기능 버그)
+
+**보안 — 점검했고 문제 없음**
+- 모든 테이블 RLS + GRANT 최소 권한, anon 권한 없음, profiles 는 설정 컬럼만 수정
+- 복합 FK 로 남의 노트·카드에 연결 불가, service role 은 server-only 모듈에서만 + user_id 직접 필터
+- Server Action 전부 로그인/토큰 확인, uuid·zod 검증. 메일 토큰 HMAC·timingSafeEqual·3일 만료, 평가는 POST 만
+- Cron Bearer 비교 timingSafeEqual, 마크다운은 HTML 미허용(react-markdown 기본), 메일 템플릿 이스케이프
+- 남은 위험(수용): /auth/callback 은 GET 으로 토큰을 소비 → 일부 회사 메일 보안 검사기(Outlook Safe Links 등)가
+  링크를 미리 열면 로그인 링크가 소진될 수 있음 (Gmail 은 해당 없음). 테스트 메일 버튼 횟수 제한 없음(본인 메일함만)
+
+**날짜/시간대**
+- '오늘'은 모두 todayInSeoul, 날짜 계산은 문자열 달력 계산(UTC 자정)으로 서버 시간대와 무관
+- 위험 패턴(toISOString().slice, getDate 등으로 오늘 구하기) 검색 → 없음
+- 전체 테스트를 서버 TZ=UTC / America/Los_Angeles / Asia/Seoul / Pacific/Kiritimati(UTC+14)에서 실행 → 모두 통과
+
+**모바일 — 고친 것**
+- 붙여넣기 칸 14px → 아이폰에서 누르면 화면 확대 → 16px(모바일)
+- 노트 목록 태그 칩 40px → 48px, 노트 상세의 태그(약 20px 배지 링크) → 48px 칩
+- viewport colorScheme light, theme-color (폰 다크 모드에서도 날짜 선택·드롭다운이 흰 디자인과 맞게)
+- (main)/loading.tsx(로딩 표시), (main)/error.tsx(한국어 오류·다시 시도), app/not-found.tsx(한국어)
+- 320px 폭에서 가로 스크롤·44px 미만 터치 대상·16px 미만 입력칸 자동 검사 → 없음
+- 테스트 51개
+
+## 남은 선택 사항 (2차)
+- Supabase "Allow new users to sign up" 끄기 (혼자 쓰는 앱이면 권장, 사용자 설정 여부 미확인)
+- 2차 기능 후보(설계서): 발음 TTS, AI 예문, 통계 대시보드, 발송 시각 변경(Vercel 유료 또는 외부 스케줄러)

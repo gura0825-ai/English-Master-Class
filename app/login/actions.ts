@@ -13,15 +13,21 @@ export type LoginState =
 
 const emailSchema = z.email({ error: "이메일 주소를 정확히 입력해 주세요." });
 
-/** 현재 요청의 사이트 주소 (localhost · vercel.app 어디서든 맞게) */
+/**
+ * 로그인 링크가 돌아올 사이트 주소.
+ * 설정값(NEXT_PUBLIC_APP_URL)을 먼저 쓰고, 없을 때만 요청 헤더로 짐작한다
+ * (요청 헤더는 보낸 쪽이 바꿀 수 있으므로 기본값으로 믿지 않는다).
+ */
 async function getSiteOrigin() {
+  const configured = process.env.NEXT_PUBLIC_APP_URL;
+  if (configured) return configured.replace(/\/+$/, "");
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   if (host) {
     const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
     return `${proto}://${host}`;
   }
-  return process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  return "http://localhost:3000";
 }
 
 export async function sendMagicLink(_prev: LoginState, formData: FormData): Promise<LoginState> {

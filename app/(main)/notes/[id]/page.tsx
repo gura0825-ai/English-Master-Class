@@ -87,10 +87,14 @@ export default async function NoteDetailPage({
         </p>
         <h1 className="text-2xl font-bold break-words">{note.title}</h1>
         {note.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {note.tags.map((tag) => (
-              <Link key={tag} href={`/notes?tag=${encodeURIComponent(tag)}`}>
-                <Badge variant="accent">#{tag}</Badge>
+              <Link
+                key={tag}
+                href={`/notes?tag=${encodeURIComponent(tag)}`}
+                className="flex h-12 items-center rounded-full border bg-accent/50 px-4 text-sm text-accent-foreground hover:bg-accent"
+              >
+                #{tag}
               </Link>
             ))}
           </div>
