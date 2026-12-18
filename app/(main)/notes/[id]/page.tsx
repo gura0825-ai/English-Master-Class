@@ -7,12 +7,14 @@ import { updateNote } from "@/app/(main)/notes/actions";
 import { DeleteNoteButton } from "@/components/notes/delete-note-button";
 import { Markdown } from "@/components/notes/markdown";
 import { NoteForm } from "@/components/notes/note-form";
+import { ScriptView } from "@/components/notes/script-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateKo, relativeDayKo, todayInSeoul } from "@/lib/dates";
-import { CARD_TYPE_LABELS } from "@/lib/notes/constants";
-import type { CardRow, NoteRow } from "@/lib/notes/types";
+import { CARD_TYPE_LABELS, type NoteKind } from "@/lib/notes/constants";
+import type { CardRow, NoteRow, ScriptLineRow } from "@/lib/notes/types";
 import { MAX_STAGE } from "@/lib/srs";
+import { describeDbError } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function NoteDetailPage({
@@ -27,7 +29,7 @@ export default async function NoteDetailPage({
   if (!z.uuid().safeParse(id).success) notFound();
 
   const supabase = await createClient();
-  const [{ data: note }, { data: cardsData }] = await Promise.all([
+  const [{ data: note }, { data: cardsData }, linesResult] = await Promise.all([
     supabase.from("notes").select("*").eq("id", id).maybeSingle<NoteRow>(),
     supabase
       .from("cards")
@@ -36,15 +38,28 @@ export default async function NoteDetailPage({
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .returns<CardRow[]>(),
+    supabase
+      .from("script_lines")
+      .select("*")
+      .eq("note_id", id)
+      .order("position", { ascending: true })
+      .returns<ScriptLineRow[]>(),
   ]);
   if (!note) notFound();
   const cards = cardsData ?? [];
+  // 스크립트 SQL(20261218000000_scripts.sql)을 아직 실행하지 않았으면 kind 가 없다 → 카드 노트로 본다
+  const kind: NoteKind = note.kind === "script" ? "script" : "cards";
+  if (linesResult.error && kind === "script") {
+    console.error("[note] script_lines:", describeDbError(linesResult.error));
+  }
+  const lines = linesResult.data ?? [];
 
   if (edit === "1") {
     return (
       <section className="flex flex-col gap-4">
         <h1 className="text-2xl font-bold">노트 수정</h1>
         <NoteForm
+          kind={kind}
           action={updateNote.bind(null, note.id)}
           submitLabel="저장"
           cancelHref={`/notes/${note.id}`}
@@ -63,6 +78,7 @@ export default async function NoteDetailPage({
               type: c.type,
               stage: c.stage,
             })),
+            lines: lines.map((l) => ({ text: l.text, meaning: l.meaning ?? "" })),
           }}
         />
       </section>
@@ -81,9 +97,12 @@ export default async function NoteDetailPage({
           <ChevronLeft className="size-4" />
           노트 목록
         </Link>
-        <p className="text-sm text-muted-foreground">
-          {formatDateKo(note.study_date, today)}
-          {note.source && <> · {note.source}</>}
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          {kind === "script" && <Badge variant="accent">스크립트</Badge>}
+          <span>
+            {formatDateKo(note.study_date, today)}
+            {note.source && <> · {note.source}</>}
+          </span>
         </p>
         <h1 className="text-2xl font-bold break-words">{note.title}</h1>
         {note.tags.length > 0 && (
@@ -116,13 +135,23 @@ export default async function NoteDetailPage({
         </section>
       )}
 
+      {kind === "script" && (
+        <ScriptView
+          noteId={note.id}
+          lines={lines.map((l) => ({ id: l.id, text: l.text, meaning: l.meaning }))}
+          cardExpressions={cards.map((c) => c.expression)}
+        />
+      )}
+
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">
-          카드 <span className="text-muted-foreground">{cards.length}</span>
+          {kind === "script" ? "외울 표현 카드" : "카드"} <span className="text-muted-foreground">{cards.length}</span>
         </h2>
         {cards.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            아직 카드가 없어요. [수정]에서 표현을 추가해 보세요.
+            {kind === "script"
+              ? "문장 아래 [카드로]를 누르거나 [수정]에서 표현을 추가하면 복습 일정에 들어가요."
+              : "아직 카드가 없어요. [수정]에서 표현을 추가해 보세요."}
           </p>
         ) : (
           <ul className="flex flex-col gap-3">

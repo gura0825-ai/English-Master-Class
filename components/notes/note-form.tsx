@@ -10,10 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CARD_TYPE_LABELS, CARD_TYPES, LIMITS, type CardType } from "@/lib/notes/constants";
+import { CARD_TYPE_LABELS, CARD_TYPES, LIMITS, type CardType, type NoteKind } from "@/lib/notes/constants";
 import { parseQuickInput } from "@/lib/notes/quick-parse";
-import type { CardDraft } from "@/lib/notes/types";
+import type { CardDraft, ScriptLineDraft } from "@/lib/notes/types";
 import { cn } from "@/lib/utils";
+
+import { ScriptEditor, type ScriptRow } from "./script-editor";
 
 export type NoteFormValues = {
   study_date: string;
@@ -22,11 +24,14 @@ export type NoteFormValues = {
   tags: string;
   memo: string;
   cards: (CardDraft & { stage?: number })[];
+  lines: ScriptLineDraft[];
 };
 
 type DraftRow = CardDraft & { key: string; stage?: number };
 
 type NoteFormProps = {
+  /** 카드 노트(표현 카드) 또는 스크립트 노트(문장별 영문·뜻 + 선택 카드). 만든 뒤에는 바뀌지 않는다 */
+  kind: NoteKind;
   action: (state: NoteFormState, formData: FormData) => Promise<NoteFormState>;
   initialValues: NoteFormValues;
   submitLabel: string;
@@ -57,7 +62,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-export function NoteForm({ action, initialValues, submitLabel, cancelHref }: NoteFormProps) {
+export function NoteForm({ kind, action, initialValues, submitLabel, cancelHref }: NoteFormProps) {
   const [state, formAction, pending] = useActionState(action, { status: "idle" } as NoteFormState);
   const formId = useId();
 
@@ -70,7 +75,12 @@ export function NoteForm({ action, initialValues, submitLabel, cancelHref }: Not
     // 첫 렌더의 key 는 서버·브라우저가 같아야 하므로 고정값을 쓴다
     initialValues.cards.length > 0
       ? initialValues.cards.map((c, i) => ({ ...c, key: `init-${i}` }))
-      : [{ ...emptyRow(), key: "init-0" }]
+      : kind === "script"
+        ? [] // 스크립트 노트의 카드는 선택
+        : [{ ...emptyRow(), key: "init-0" }]
+  );
+  const [scriptRows, setScriptRows] = useState<ScriptRow[]>(() =>
+    initialValues.lines.map((l, i) => ({ ...l, key: `init-line-${i}` }))
   );
 
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -89,7 +99,7 @@ export function NoteForm({ action, initialValues, submitLabel, cancelHref }: Not
     }
     setRows((prev) => {
       const next = prev.filter((r) => r.key !== row.key);
-      return next.length > 0 ? next : [emptyRow()];
+      return next.length > 0 || kind === "script" ? next : [emptyRow()];
     });
   };
 
@@ -116,6 +126,8 @@ export function NoteForm({ action, initialValues, submitLabel, cancelHref }: Not
     }))
   );
 
+  const linesJson = JSON.stringify(scriptRows.map(({ text, meaning }) => ({ text, meaning })));
+
   // form 의 action 속성을 쓰면 React 가 제출 후 폼을 초기화해 <select>(유형)가 첫 값으로 돌아간다.
   // 검증 오류로 돌아와도 입력값이 그대로 남도록 직접 제출한다.
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -128,7 +140,9 @@ export function NoteForm({ action, initialValues, submitLabel, cancelHref }: Not
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-6" noValidate>
+      <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="cards" value={cardsJson} />
+      {kind === "script" && <input type="hidden" name="lines" value={linesJson} />}
 
       {state.status === "error" && (
         <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -158,7 +172,7 @@ export function NoteForm({ action, initialValues, submitLabel, cancelHref }: Not
               name="title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="예: 프렌즈 시즌1 1화"
+              placeholder={kind === "script" ? "예: BBC 뉴스 — 물가 상승" : "예: 프렌즈 시즌1 1화"}
               maxLength={LIMITS.title}
               aria-invalid={!!err("title") || undefined}
               aria-describedby={err("title") ? `${formId}-title-error` : undefined}
@@ -212,11 +226,16 @@ export function NoteForm({ action, initialValues, submitLabel, cancelHref }: Not
         </div>
       </section>
 
+      {kind === "script" && (
+        <ScriptEditor formId={formId} rows={scriptRows} setRows={setScriptRows} errors={errors} />
+      )}
+
       {/* 카드 */}
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">
-            카드 <span className="text-muted-foreground">{filledCount}</span>
+            {kind === "script" ? "외울 표현 카드" : "카드"} <span className="text-muted-foreground">{filledCount}</span>
+            {kind === "script" && <span className="ml-1 text-sm font-normal text-muted-foreground">(선택)</span>}
           </h2>
           <Button
             type="button"
@@ -230,6 +249,12 @@ export function NoteForm({ action, initialValues, submitLabel, cancelHref }: Not
           </Button>
         </div>
         <FieldError id={`${formId}-cards-error`} message={err("cards")} />
+        {kind === "script" && rows.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            스크립트에서 외우고 싶은 단어·표현을 카드로 만들면 복습 일정에 들어가요. 저장한 뒤 문장마다 [카드로]
+            버튼으로도 만들 수 있어요.
+          </p>
+        )}
 
         {pasteOpen && (
           <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-accent/40 p-4">

@@ -18,6 +18,8 @@ type NoteListRow = {
   study_date: string;
   source: string | null;
   tags: string[];
+  /** 스크립트 SQL 실행 전에는 없다 → 카드 노트로 본다 */
+  kind?: "cards" | "script";
 };
 
 function notesHref(params: { q?: string; tag?: string; page?: number }) {
@@ -52,7 +54,8 @@ export default async function NotesPage({
 
   let query = supabase
     .from("notes")
-    .select("id, title, study_date, source, tags", { count: "exact" })
+    // "*" — 스크립트 SQL 실행 전(kind 컬럼이 없을 때)에도 목록이 깨지지 않게
+    .select("*", { count: "exact" })
     .order("study_date", { ascending: false })
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -60,14 +63,23 @@ export default async function NotesPage({
   if (tag) query = query.filter("tags", "cs", toPgArrayLiteral([tag]));
 
   if (term) {
-    // 카드(표현·뜻·예문)에 검색어가 있는 노트도 찾는다
+    // 카드(표현·뜻·예문)와 스크립트(문장·뜻)에 검색어가 있는 노트도 찾는다
     const pattern = `%${term}%`;
-    const { data: cardHits } = await supabase
-      .from("cards")
-      .select("note_id")
-      .or(`expression.ilike.${pattern},meaning.ilike.${pattern},example.ilike.${pattern}`)
-      .limit(200); // id 목록이 URL 에 들어가므로 너무 길지 않게
-    const noteIds = [...new Set((cardHits ?? []).map((c) => c.note_id as string))];
+    const [{ data: cardHits }, { data: lineHits }] = await Promise.all([
+      supabase
+        .from("cards")
+        .select("note_id")
+        .or(`expression.ilike.${pattern},meaning.ilike.${pattern},example.ilike.${pattern}`)
+        .limit(100), // id 목록이 URL 에 들어가므로 너무 길지 않게
+      supabase
+        .from("script_lines")
+        .select("note_id")
+        .or(`text.ilike.${pattern},meaning.ilike.${pattern}`)
+        .limit(100),
+    ]);
+    const noteIds = [
+      ...new Set([...(cardHits ?? []), ...(lineHits ?? [])].map((c) => c.note_id as string)),
+    ];
     const filters = [`title.ilike.${pattern}`, `source.ilike.${pattern}`, `memo.ilike.${pattern}`];
     if (noteIds.length > 0) filters.push(`id.in.(${noteIds.join(",")})`);
     query = query.or(filters.join(","));
@@ -77,13 +89,17 @@ export default async function NotesPage({
   if (error) console.error("[notes] list:", describeDbError(error));
   const notes = data ?? [];
 
-  // 노트별 카드 수 (embed count 는 서버 설정에 따라 막힐 수 있어 노트마다 개수만 센다)
+  // 노트별 개수: 카드 노트는 카드 수, 스크립트 노트는 문장 수
+  // (embed count 는 서버 설정에 따라 막힐 수 있어 노트마다 개수만 센다)
   const countResults = await Promise.all(
     notes.map((n) =>
-      supabase.from("cards").select("id", { count: "exact", head: true }).eq("note_id", n.id)
+      supabase
+        .from(n.kind === "script" ? "script_lines" : "cards")
+        .select("id", { count: "exact", head: true })
+        .eq("note_id", n.id)
     )
   );
-  const cardCounts = new Map(notes.map((n, i) => [n.id, countResults[i].count ?? 0]));
+  const itemCounts = new Map(notes.map((n, i) => [n.id, countResults[i].count ?? 0]));
   const total = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const today = todayInSeoul();
@@ -178,7 +194,8 @@ export default async function NotesPage({
       ) : (
         <ul className="flex flex-col gap-2">
           {notes.map((note) => {
-            const cardCount = cardCounts.get(note.id) ?? 0;
+            const itemCount = itemCounts.get(note.id) ?? 0;
+            const isScript = note.kind === "script";
             return (
               <li key={note.id}>
                 <Link
@@ -186,8 +203,17 @@ export default async function NotesPage({
                   className="flex min-h-12 flex-col gap-1 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/30"
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold break-words">{note.title}</span>
-                    <span className="shrink-0 text-sm text-muted-foreground">카드 {cardCount}</span>
+                    <span className="font-semibold break-words">
+                      {isScript && (
+                        <Badge variant="accent" className="mr-1.5 align-[2px]">
+                          스크립트
+                        </Badge>
+                      )}
+                      {note.title}
+                    </span>
+                    <span className="shrink-0 text-sm text-muted-foreground">
+                      {isScript ? `${itemCount}문장` : `카드 ${itemCount}`}
+                    </span>
                   </div>
                   <span className="text-sm text-muted-foreground">
                     {formatDateKo(note.study_date, today)}

@@ -154,6 +154,23 @@
 - 320px 폭에서 가로 스크롤·44px 미만 터치 대상·16px 미만 입력칸 자동 검사 → 없음
 - 테스트 51개
 
+## 추가 기능
+
+### 스크립트 노트 (2026-12-18, 사용자 확인 대기)
+뉴스·영상 대본 전체를 저장하고 문장마다 뜻을 적는 노트 유형.
+- `supabase/migrations/20261218000000_scripts.sql`: notes.kind('cards'|'script', 기본 cards) + script_lines(position, text, meaning)
+  RLS·GRANT·복합 FK(note_id,user_id)·cascade. 로컬 Postgres(자동 권한 없는 스텁)에서 검증
+- `/notes/new?kind=script`: 작성 화면 위 [카드 노트 | 스크립트 노트] 전환
+  - `components/notes/script-editor.tsx`: 영문 전체 + 번역 전체 붙여넣기 → 문장 단위로 나눠 순서대로 짝짓기
+    (`lib/notes/script-parse.ts`: Mr./U.S./이니셜/소수점/따옴표 처리, 개수 다르면 안내), 줄마다 영문·뜻 수정·삽입·삭제
+  - 스크립트 노트의 카드는 선택(외울 표현 카드)
+- `/notes/[id]`: `components/notes/script-view.tsx` 문장·뜻 읽기, [뜻 가리기] 후 문장을 누르면 그 줄 뜻만 보기,
+  문장마다 [카드로] → 'sentence' 카드 생성(SRS 복습에 들어감, 같은 노트에 같은 문장 카드가 있으면 '카드 있음')
+- 저장: 수정 시 스크립트는 새 줄을 먼저 넣고 성공하면 예전 줄 삭제. 노트 유형은 만든 뒤 바꿀 수 없음
+- 목록: '스크립트' 표시 + 문장 수, 검색이 스크립트 문장·뜻도 찾음
+- SQL 실행 전 배포돼도 카드 노트 저장·수정·목록이 깨지지 않게 kind 를 선택적으로 다룸("*" 조회, 스크립트일 때만 kind 저장)
+- 테스트 64개
+
 ## 남은 선택 사항 (2차)
 - Supabase "Allow new users to sign up" 끄기 (혼자 쓰는 앱이면 권장, 사용자 설정 여부 미확인)
 - 2차 기능 후보(설계서): 발음 TTS, AI 예문, 통계 대시보드, 발송 시각 변경(Vercel 유료 또는 외부 스케줄러)

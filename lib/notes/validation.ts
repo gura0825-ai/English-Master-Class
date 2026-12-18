@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { isDateString } from "@/lib/dates";
 
-import { CARD_TYPES, LIMITS } from "./constants";
+import { CARD_TYPES, LIMITS, NOTE_KINDS, type NoteKind } from "./constants";
 
 /** "영어, #drama , 영어" → ["영어", "drama"] (앞의 #·공백 제거, 대소문자 무시 중복 제거) */
 export function parseTags(input: string): string[] {
@@ -64,7 +64,17 @@ export const cardSchema = z.object({
   type: z.enum(CARD_TYPES, "유형을 골라 주세요."),
 });
 
+export const scriptLineSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "영문 문장을 입력해 주세요.")
+    .max(LIMITS.scriptText, `문장은 ${LIMITS.scriptText.toLocaleString()}자 이하로 입력해 주세요.`),
+  meaning: optionalText(LIMITS.scriptMeaning, "뜻"),
+});
+
 export type ValidCard = z.output<typeof cardSchema>;
+export type ValidScriptLine = z.output<typeof scriptLineSchema>;
 export type ValidNoteFields = z.output<typeof noteFieldsSchema>;
 
 const rawCardSchema = z.object({
@@ -76,22 +86,34 @@ const rawCardSchema = z.object({
   type: z.string().default("word"),
 });
 
+const rawScriptLineSchema = z.object({
+  text: z.string().default(""),
+  meaning: z.string().default(""),
+});
+
 export type NoteValidationResult =
-  | { ok: true; note: ValidNoteFields; cards: ValidCard[] }
+  | { ok: true; kind: NoteKind; note: ValidNoteFields; cards: ValidCard[]; lines: ValidScriptLine[] }
   | { ok: false; message: string; fieldErrors: Record<string, string> };
 
 /**
- * 폼 값 검증. 완전히 빈 카드 줄은 버리고, 오류 키는 화면의 줄 번호(cards.{i}.필드)를 쓴다.
+ * 폼 값 검증. 완전히 빈 카드·스크립트 줄은 버리고, 오류 키는 화면의 줄 번호
+ * (cards.{i}.필드, lines.{i}.필드)를 쓴다. 스크립트 노트는 문장이 1줄 이상 있어야 하고 카드는 선택.
  */
 export function validateNoteInput(input: {
+  kind?: unknown;
   study_date: unknown;
   title: unknown;
   source: unknown;
   memo: unknown;
   tags: unknown;
   cardsJson: unknown;
+  linesJson?: unknown;
 }): NoteValidationResult {
   const fieldErrors: Record<string, string> = {};
+
+  const kindResult = z.enum(NOTE_KINDS).safeParse(input.kind ?? "cards");
+  const kind: NoteKind = kindResult.success ? kindResult.data : "cards";
+  if (!kindResult.success) fieldErrors.kind = "노트 유형을 다시 골라 주세요.";
 
   const noteResult = noteFieldsSchema.safeParse({
     study_date: String(input.study_date ?? ""),
@@ -135,8 +157,40 @@ export function validateNoteInput(input: {
     fieldErrors.cards = `카드는 한 노트에 ${LIMITS.cards}개까지 넣을 수 있어요.`;
   }
 
+  const lines: ValidScriptLine[] = [];
+  if (kind === "script") {
+    let rawLines: z.output<typeof rawScriptLineSchema>[] = [];
+    try {
+      const parsed = z.array(rawScriptLineSchema).safeParse(JSON.parse(String(input.linesJson ?? "[]")));
+      if (parsed.success) rawLines = parsed.data;
+      else fieldErrors.lines = "스크립트를 읽지 못했어요. 새로고침 후 다시 시도해 주세요.";
+    } catch {
+      fieldErrors.lines = "스크립트를 읽지 못했어요. 새로고침 후 다시 시도해 주세요.";
+    }
+
+    rawLines.forEach((raw, index) => {
+      if (!raw.text.trim() && !raw.meaning.trim()) return;
+      const result = scriptLineSchema.safeParse(raw);
+      if (result.success) {
+        lines.push(result.data);
+      } else {
+        for (const issue of result.error.issues) {
+          const key = `lines.${index}.${String(issue.path[0] ?? "text")}`;
+          fieldErrors[key] ??= issue.message;
+        }
+      }
+    });
+
+    if (!fieldErrors.lines && lines.length === 0 && !Object.keys(fieldErrors).some((k) => k.startsWith("lines."))) {
+      fieldErrors.lines = "스크립트를 한 줄 이상 입력해 주세요.";
+    }
+    if (lines.length > LIMITS.scriptLines) {
+      fieldErrors.lines = `스크립트는 ${LIMITS.scriptLines}줄까지 넣을 수 있어요. 노트를 나눠 주세요.`;
+    }
+  }
+
   if (Object.keys(fieldErrors).length > 0 || !noteResult.success) {
     return { ok: false, message: "입력한 내용을 확인해 주세요.", fieldErrors };
   }
-  return { ok: true, note: noteResult.data, cards };
+  return { ok: true, kind, note: noteResult.data, cards, lines };
 }

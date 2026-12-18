@@ -19,11 +19,12 @@
 
 ## Data model
 profiles(id, email, timezone, email_enabled, send_hour, daily_limit)
-notes(id, user_id, study_date, title, source, memo, tags[], created_at, updated_at)
+notes(id, user_id, study_date, title, source, memo, tags[], kind cards|script, created_at, updated_at)
 cards(id, note_id, user_id, expression, meaning, example, my_note, type,
       stage 0-6, next_review_date, last_reviewed_at, review_count, lapse_count)
 reviews(id, card_id, user_id, rating good|hard|again, via web|email,
         stage_before, stage_after, reviewed_at)
+script_lines(id, note_id, user_id, position, text, meaning, created_at)  -- 스크립트 노트의 문장별 영문·뜻
 email_logs(id, user_id, sent_date, card_count, status, provider_message_id)
   unique(user_id, sent_date)
 

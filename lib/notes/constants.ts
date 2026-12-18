@@ -1,3 +1,11 @@
+export const NOTE_KINDS = ["cards", "script"] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+
+export const NOTE_KIND_LABELS: Record<NoteKind, string> = {
+  cards: "카드",
+  script: "스크립트",
+};
+
 export const CARD_TYPES = ["word", "idiom", "sentence", "grammar"] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 
@@ -20,4 +28,8 @@ export const LIMITS = {
   tag: 30,
   tags: 20,
   cards: 200,
+  // supabase/migrations/20261218000000_scripts.sql
+  scriptText: 2000,
+  scriptMeaning: 2000,
+  scriptLines: 500,
 } as const;

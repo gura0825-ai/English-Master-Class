@@ -79,3 +79,45 @@ describe("validateNoteInput", () => {
     if (!r2.ok) expect(r2.fieldErrors.cards).toBeDefined();
   });
 });
+
+describe("validateNoteInput — 스크립트 노트", () => {
+  const script = (lines: unknown) => ({ ...base, kind: "script", linesJson: JSON.stringify(lines) });
+
+  it("빈 줄은 버리고 다듬는다, 뜻은 선택", () => {
+    const result = validateNoteInput(
+      script([
+        { text: " Prices rose sharply. ", meaning: " 물가가 급등했다. " },
+        { text: "", meaning: "" },
+        { text: "Markets fell.", meaning: "" },
+      ])
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.kind).toBe("script");
+    expect(result.lines).toEqual([
+      { text: "Prices rose sharply.", meaning: "물가가 급등했다." },
+      { text: "Markets fell.", meaning: null },
+    ]);
+    expect(result.cards).toEqual([]);
+  });
+
+  it("뜻만 있고 영문이 없는 줄은 화면 줄 번호로 오류", () => {
+    const result = validateNoteInput(script([{ text: "A.", meaning: "" }, { text: " ", meaning: "뜻만" }]));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.fieldErrors).toEqual({ "lines.1.text": "영문 문장을 입력해 주세요." });
+  });
+
+  it("스크립트가 비면 오류", () => {
+    const result = validateNoteInput(script([{ text: "", meaning: "" }]));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.fieldErrors.lines).toBe("스크립트를 한 줄 이상 입력해 주세요.");
+  });
+
+  it("카드 노트는 lines 를 무시하고, 모르는 유형은 거부", () => {
+    const cardsNote = validateNoteInput({ ...base, kind: "cards", linesJson: "{broken" });
+    expect(cardsNote.ok).toBe(true);
+    if (cardsNote.ok) expect(cardsNote.lines).toEqual([]);
+    const bad = validateNoteInput({ ...base, kind: "video" });
+    expect(bad.ok).toBe(false);
+  });
+});

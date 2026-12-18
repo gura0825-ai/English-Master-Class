@@ -1,4 +1,4 @@
-import type { CardType } from "./constants";
+import type { CardType, NoteKind } from "./constants";
 
 export type NoteRow = {
   id: string;
@@ -8,9 +8,23 @@ export type NoteRow = {
   source: string | null;
   memo: string | null;
   tags: string[];
+  kind: NoteKind;
   created_at: string;
   updated_at: string;
 };
+
+export type ScriptLineRow = {
+  id: string;
+  note_id: string;
+  user_id: string;
+  position: number;
+  text: string;
+  meaning: string | null;
+  created_at: string;
+};
+
+/** 폼에서 주고받는 스크립트 한 줄 */
+export type ScriptLineDraft = { text: string; meaning: string };
 
 export type CardRow = {
   id: string;
