@@ -156,7 +156,7 @@
 
 ## 추가 기능
 
-### 스크립트 노트 (2026-12-18, 사용자 확인 대기)
+### 스크립트 노트 (2026-12-18, 사용자 확인 완료)
 뉴스·영상 대본 전체를 저장하고 문장마다 뜻을 적는 노트 유형.
 - `supabase/migrations/20261218000000_scripts.sql`: notes.kind('cards'|'script', 기본 cards) + script_lines(position, text, meaning)
   RLS·GRANT·복합 FK(note_id,user_id)·cascade. 로컬 Postgres(자동 권한 없는 스텁)에서 검증
