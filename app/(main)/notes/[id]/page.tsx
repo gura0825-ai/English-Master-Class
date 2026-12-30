@@ -165,12 +165,12 @@ export default async function NoteDetailPage({
                 </div>
                 <p className="break-words">{card.meaning}</p>
                 {card.example && (
-                  <p lang="en" className="text-sm italic text-muted-foreground break-words">
+                  <p lang="en" className="text-sm italic whitespace-pre-line text-muted-foreground break-words">
                     {card.example}
                   </p>
                 )}
                 {card.my_note && (
-                  <p className="rounded-md bg-muted px-3 py-2 text-sm break-words">{card.my_note}</p>
+                  <p className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-line break-words">{card.my_note}</p>
                 )}
                 <p className="text-xs text-muted-foreground">
                   {card.stage >= MAX_STAGE ? "졸업" : `${card.stage}단계`} · 다음 복습{" "}

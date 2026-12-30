@@ -53,3 +53,20 @@ describe("renderDailyReviewEmail", () => {
     expect(text).toContain("https://app.example.com/r/abc.2026-11-25.sig");
   });
 });
+
+describe("renderDailyReviewEmail — 여러 줄 예문", () => {
+  it("예문 줄바꿈을 <br> 로 나눈다", async () => {
+    const { html, text } = await renderDailyReviewEmail({
+      today,
+      reviewUrl: "https://app.example.com/r/x",
+      settingsUrl: "https://app.example.com/settings",
+      totalDue: 1,
+      cards: [
+        { expression: "break the ice", meaning: "어색함을 깨다", example: "First line.\nSecond line.", review_count: 0, last_reviewed_at: null, created_at: "2026-11-24T03:00:00Z" },
+      ],
+    });
+    expect(html).toMatch(/First line\.(<!-- -->)?<br\/?>(<!-- -->)?Second line\./);
+    expect(text).toContain("First line.");
+    expect(text).toContain("Second line.");
+  });
+});

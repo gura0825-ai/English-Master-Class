@@ -121,3 +121,29 @@ describe("validateNoteInput — 스크립트 노트", () => {
     expect(bad.ok).toBe(false);
   });
 });
+
+describe("validateNoteInput — 여러 줄 예문·내 메모", () => {
+  it("줄바꿈을 유지하고 \\r\\n 을 \\n 으로, 앞뒤·줄 끝 공백과 지나친 빈 줄을 정리한다", () => {
+    const cards = [
+      {
+        expression: "break the ice",
+        meaning: "어색함을 깨다",
+        example: "  Let's break the ice.  \r\nIt broke the ice.\r\n\r\n\r\n\r\nGood idea. ",
+        my_note: "1) 첫 만남\n2) 회의 시작",
+        type: "idiom",
+      },
+    ];
+    const result = validateNoteInput({ ...base, cardsJson: JSON.stringify(cards) });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.cards[0].example).toBe("Let's break the ice.\nIt broke the ice.\n\nGood idea.");
+    expect(result.cards[0].my_note).toBe("1) 첫 만남\n2) 회의 시작");
+  });
+
+  it("줄바꿈·공백만 있으면 비어 있는 것으로 본다", () => {
+    const cards = [{ expression: "x", meaning: "y", example: "\n \r\n", my_note: "  \n", type: "word" }];
+    const result = validateNoteInput({ ...base, cardsJson: JSON.stringify(cards) });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.cards[0]).toMatchObject({ example: null, my_note: null });
+  });
+});

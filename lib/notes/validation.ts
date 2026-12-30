@@ -26,6 +26,21 @@ const optionalText = (max: number, label: string) =>
     .max(max, `${label}은(는) ${max.toLocaleString()}자 이하로 입력해 주세요.`)
     .transform((v) => (v === "" ? null : v));
 
+/** 여러 줄 입력(예문·내 메모): 줄바꿈을 \n 으로 맞추고, 줄 끝 공백과 3줄 이상 빈 줄을 정리한다 */
+const multilineText = (max: number, label: string) =>
+  z
+    .string()
+    .transform((v) =>
+      v
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((line) => line.trimEnd())
+        .join("\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+    )
+    .pipe(optionalText(max, label));
+
 export const noteFieldsSchema = z.object({
   study_date: z
     .string()
@@ -59,8 +74,8 @@ export const cardSchema = z.object({
     .trim()
     .min(1, "뜻을 입력해 주세요.")
     .max(LIMITS.meaning, `뜻은 ${LIMITS.meaning}자 이하로 입력해 주세요.`),
-  example: optionalText(LIMITS.example, "예문"),
-  my_note: optionalText(LIMITS.myNote, "내 메모"),
+  example: multilineText(LIMITS.example, "예문"),
+  my_note: multilineText(LIMITS.myNote, "내 메모"),
   type: z.enum(CARD_TYPES, "유형을 골라 주세요."),
 });
 

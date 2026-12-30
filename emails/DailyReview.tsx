@@ -11,6 +11,7 @@ import {
   Section,
   Text,
 } from "@react-email/components";
+import { Fragment } from "react";
 
 export type DailyReviewEmailCard = {
   expression: string;
@@ -74,7 +75,13 @@ export function DailyReviewEmail({ dateLabel, cards, reviewUrl, settingsUrl, bac
                     lang="en"
                     style={{ color: MUTED, fontSize: 14, fontStyle: "italic", lineHeight: "20px", margin: "4px 0 0" }}
                   >
-                    {card.example}
+                    {/* 여러 문장 예문: 메일 프로그램마다 CSS 줄바꿈 지원이 달라 <br> 로 직접 나눈다 */}
+                    {card.example.split("\n").map((line, j) => (
+                      <Fragment key={j}>
+                        {j > 0 && <br />}
+                        {line}
+                      </Fragment>
+                    ))}
                   </Text>
                 )}
                 <Text style={{ color: "#a3a3a3", fontSize: 12, margin: "6px 0 0" }}>{card.label}</Text>

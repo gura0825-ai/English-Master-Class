@@ -171,6 +171,13 @@
 - SQL 실행 전 배포돼도 카드 노트 저장·수정·목록이 깨지지 않게 kind 를 선택적으로 다룸("*" 조회, 스크립트일 때만 kind 저장)
 - 테스트 64개
 
+### 카드 예문·내 메모 여러 줄 (2026-12-30)
+- 작성·수정 폼의 예문·내 메모를 여러 줄 입력칸(Textarea)으로. Shift+Enter(그리고 Enter)로 줄바꿈, 폼은 제출되지 않음.
+  내용만큼 높이가 늘어남(field-sizing: content 지원 브라우저, 최대 16rem 후 스크롤)
+- 저장 시 \r\n → \n, 줄 끝 공백·3줄 이상 빈 줄 정리 (`lib/notes/validation.ts` multilineText)
+- 줄바꿈 표시: 노트 상세·플래시카드(웹/메일 평가 페이지)는 whitespace-pre-line, 복습 메일은 줄마다 <br>
+- DB 변경 없음. 테스트 67개
+
 ## 남은 선택 사항 (2차)
 - Supabase "Allow new users to sign up" 끄기 (혼자 쓰는 앱이면 권장, 사용자 설정 여부 미확인)
 - 2차 기능 후보(설계서): 발음 TTS, AI 예문, 통계 대시보드, 발송 시각 변경(Vercel 유료 또는 외부 스케줄러)

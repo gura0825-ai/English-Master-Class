@@ -50,6 +50,9 @@ const emptyRow = (): DraftRow => ({
   type: "word",
 });
 
+// 예문·내 메모: 여러 줄 입력. 내용만큼 높이가 늘어난다(지원 브라우저), 최소 2줄
+const multilineClass = "field-sizing-content min-h-[4.5rem] max-h-64 resize-y";
+
 const selectClass =
   "h-12 w-full rounded-lg border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
@@ -385,14 +388,16 @@ export function NoteForm({ kind, action, initialValues, submitLabel, cancelHref 
                     <Label htmlFor={`${p}-example`}>
                       예문 <span className="font-normal text-muted-foreground">(선택)</span>
                     </Label>
-                    <Input
+                    <Textarea
                       id={`${p}-example`}
                       value={row.example}
                       onChange={(ev) => updateRow(row.key, { example: ev.target.value })}
-                      placeholder="Let's play a game to break the ice."
+                      placeholder={"Let's play a game to break the ice.\n(Shift+Enter 로 줄을 바꿔 여러 문장)"}
                       lang="en"
+                      rows={2}
                       maxLength={LIMITS.example}
                       aria-invalid={!!e("example") || undefined}
+                      className={multilineClass}
                     />
                     <FieldError id={`${p}-example-error`} message={e("example")} />
                   </div>
@@ -400,13 +405,15 @@ export function NoteForm({ kind, action, initialValues, submitLabel, cancelHref 
                     <Label htmlFor={`${p}-my-note`}>
                       내 메모 <span className="font-normal text-muted-foreground">(선택)</span>
                     </Label>
-                    <Input
+                    <Textarea
                       id={`${p}-my-note`}
                       value={row.my_note}
                       onChange={(ev) => updateRow(row.key, { my_note: ev.target.value })}
-                      placeholder="헷갈리는 점, 비슷한 표현"
+                      placeholder={"헷갈리는 점, 비슷한 표현\n(Shift+Enter 로 줄 바꿈)"}
+                      rows={2}
                       maxLength={LIMITS.myNote}
                       aria-invalid={!!e("my_note") || undefined}
+                      className={multilineClass}
                     />
                     <FieldError id={`${p}-my-note-error`} message={e("my_note")} />
                   </div>
